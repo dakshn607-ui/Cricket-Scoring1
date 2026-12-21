@@ -21,7 +21,14 @@ th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--bd)}th:firs
 .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--bd);font-size:12px}.live{background:var(--rd);color:#fff}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.cols{grid-template-columns:1fr}}
 .ball{display:inline-block;min-width:26px;text-align:center;padding:3px 6px;margin:2px;border-radius:99px;background:var(--bd);font-weight:600}
-input[type=number]{width:70px}.kv{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd)}label{display:block;padding:3px 0}
+input[type=number]{width:70px}.kv{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd)}
+.fc{width:210px;border-radius:16px 16px 44px 44px;padding:14px 14px 20px;text-align:center;color:#2b1d00;box-shadow:0 4px 14px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.45);background:linear-gradient(160deg,#f6e27a,#d4a62f 55%,#a87b12)}
+.fc.b{background:linear-gradient(160deg,#e0b48a,#b07a45 55%,#7a4a22);color:#2a1606}.fc.s{background:linear-gradient(160deg,#f2f4f7,#b9c0ca 55%,#848d99);color:#1c222b}
+.fc.x{background:linear-gradient(160deg,#7de8ff,#2a8fd6 55%,#1d3f9c);color:#06142e}
+.fct{display:flex;justify-content:space-between;align-items:flex-start;padding:0 6px}.fo{font-size:44px;font-weight:800;line-height:1}.fr{font-weight:700;font-size:14px;letter-spacing:1px}
+.fa{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800}
+.fn{font-size:18px;font-weight:800;text-transform:uppercase;margin-top:8px;border-bottom:1px solid rgba(0,0,0,.3);padding-bottom:4px}.frole{font-size:12px;margin:3px 0 6px;opacity:.8}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;text-align:left;padding:0 10px;font-size:13px}.fg b{font-size:17px;margin-right:4px}label{display:block;padding:3px 0}
 </style></head><body>
 <header><h1>🏏 Cricket Scorer</h1><nav id="nav"></nav></header>
 <main id="app"></main>
@@ -34,7 +41,7 @@ let D={players:[],matches:[]},admin=false,tab="stats",curId=null,setup=null,ref=
 const $=s=>document.getElementById(s),uid=()=>Math.random().toString(36).slice(2,9);
 const pn=id=>(D.players.find(p=>p.id===id)||{name:"?"}).name;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function norm(d){d=d||{};d.players=d.players||[];d.players.forEach(p=>["md","du","t30","t50","pm","hs","bfw","bfr"].forEach(k=>p[k]=p[k]||0));d.matches=d.matches||[];d.matches.forEach(m=>{m.t.forEach(t=>t.p=t.p||[]);m.inn=m.inn||[];m.inn.forEach(i=>{i.log=i.log||[];i.bt=i.bt||{};i.bw=i.bw||{}})});best(d);return d}
+function norm(d){d=d||{};d.players=d.players||[];d.players.forEach(p=>["md","du","t30","t50","pm","hs","bfw","bfr"].forEach(k=>p[k]=p[k]||0));d.players.forEach(p=>p.role=p.role||"");d.players.forEach(p=>["tac","fld","pac","phy"].forEach(k=>p[k]=p[k]||40));d.matches=d.matches||[];d.matches.forEach(m=>{m.t.forEach(t=>t.p=t.p||[]);m.inn=m.inn||[];m.inn.forEach(i=>{i.log=i.log||[];i.bt=i.bt||{};i.bw=i.bw||{}})});best(d);return d}
 function setSt(t){status=t;const e=document.getElementById("st");if(e)e.textContent=t}
 function save(){D.v=(D.v||0)+1;lastSave=Date.now();render();try{localStorage.setItem("cricketData",JSON.stringify(D))}catch(e){}
  if(DB){setSt("Saving...");fetch(DB+"/cricket.json",{method:"PUT",body:JSON.stringify(D)}).then(r=>setSt(r.ok?"Saved - everyone can see it":"Save failed ("+r.status+"). Check your database rules.")).catch(()=>setSt("Save failed - no connection"))}}
@@ -49,11 +56,11 @@ function exportData(){const a=document.createElement("a");a.href=URL.createObjec
 function resetLocal(){if(confirm("Discard changes in this browser and reload the published data.json?")){try{localStorage.removeItem("cricketData")}catch(e){}location.reload()}}
 
 function render(){
- const t=[["stats","Player Stats"],["matches","Matches"]];if(admin)t.push(["players","Players"],["new","New Match"]);
+ const t=[["stats","Player Stats"],["matches","Matches"],["cards","Cards"]];if(admin)t.push(["players","Players"],["new","New Match"]);
  $("nav").innerHTML=t.map(([k,l])=>`<button class="${tab===k?"on":""}" onclick="go('${k}')">${l}</button>`).join("")+
   (admin?`<button onclick="exportData()">⬇ Export data.json</button>`:"")+`<button onclick="${admin?"logout()":"login()"}">${admin?"Log out":"Admin login"}</button>`;
  $("app").innerHTML=(admin?(DB?`<div class="card mu">Autosave is on. <span id="st">${status}</span> <button onclick="save()">Save now</button> <button onclick="exportData()">Export data.json</button></div>`:`<div class="card mu">Changes are saved in this browser only. When you are done, press Export, upload the downloaded <b>data.json</b> to your GitHub repo (replace the old one) and everyone will see it. <div class="row"><button class="p" onclick="exportData()">Export data.json</button><button class="d" onclick="resetLocal()">Discard local changes</button></div></div>`):"")+
-  ({stats:vStats,matches:vMatches,players:vPlayers,new:vNew,match:vMatch,login:vLogin,player:vProfile}[tab]||vStats)();
+  ({stats:vStats,matches:vMatches,players:vPlayers,new:vNew,match:vMatch,login:vLogin,player:vProfile,cards:vCards}[tab]||vStats)();
 }
 function go(t,id){tab=t;if(id)curId=id;if(t==="new"&&!setup)setup={type:"limited",overs:20,a:"Team A",b:"Team B",A:[],B:[],first:0};render()}
 function login(){tab="login";render()}
@@ -82,8 +89,8 @@ function ov(b){return Math.floor(b/6)+"."+b%6}
 /* ---------- players ---------- */
 function vPlayers(){
  return `<div class="card"><h2>Add player</h2><div class="row"><input id="np" placeholder="Player name"><button class="p" onclick="addP()">Add</button></div></div>
- <div class="card sc"><h2>Edit stats</h2><table><tr><th>Player</th><th>M</th><th>Runs</th><th>Balls</th><th>Outs</th><th>4s</th><th>6s</th><th>Wkts</th><th>Bowled</th><th>Conc.</th><th>Mdns</th><th>Ducks</th><th>30s</th><th>50s</th><th>POM</th><th>High</th><th>Best wkts</th><th>Best runs</th><th></th></tr>`+
- D.players.map(p=>`<tr><td>${esc(p.name)}</td>`+["m","r","b","o","f","s","w","bb","rc","md","du","t30","t50","pm","hs","bfw","bfr"].map(k=>`<td><input type="number" min="0" value="${p[k]||0}" onchange="ed('${p.id}','${k}',this.value)"></td>`).join("")+`<td><button class="d" onclick="delP('${p.id}')">✕</button></td></tr>`).join("")+
+ <div class="card sc"><h2>Edit stats</h2><table><tr><th>Player</th><th>M</th><th>Runs</th><th>Balls</th><th>Outs</th><th>4s</th><th>6s</th><th>Wkts</th><th>Bowled</th><th>Conc.</th><th>Mdns</th><th>Ducks</th><th>30s</th><th>50s</th><th>POM</th><th>High</th><th>Best wkts</th><th>Best runs</th><th>Role</th><th></th></tr>`+
+ D.players.map(p=>`<tr><td>${esc(p.name)}</td>`+["m","r","b","o","f","s","w","bb","rc","md","du","t30","t50","pm","hs","bfw","bfr"].map(k=>`<td><input type="number" min="0" value="${p[k]||0}" onchange="ed('${p.id}','${k}',this.value)"></td>`).join("")+`<td>${roleSel(p)}</td><td><button class="d" onclick="delP('${p.id}')">✕</button></td></tr>`).join("")+
  `</table><div class="mu" style="margin-top:6px">Bowled = balls bowled; Conc. = runs conceded; Mdns = maidens. 30s = scores of 30-49, 50s = scores of 50+.</div></div>`}
 function addP(){const n=$("np").value.trim();if(!n)return;D.players.push({id:uid(),name:n,m:0,r:0,b:0,o:0,f:0,s:0,w:0,bb:0,rc:0,md:0,du:0,t30:0,t50:0,pm:0,hs:0,bfw:0,bfr:0});save()}
 function ed(id,k,v){D.players.find(p=>p.id===id)[k]=Math.max(0,+v||0);save()}
@@ -181,8 +188,36 @@ function vProfile(){const p=D.players.find(x=>x.id===prof);if(!p){tab="stats";re
   m.inn.forEach(i=>{if(bat)Object.entries(i.bt).filter(([k])=>k.split("~")[0]===p.id).forEach(([k,q])=>es.push([es.length+1,`<b>${q.r}</b>`,q.b,q.f,q.s,q.b?+(q.r*100/q.b).toFixed(2):0,q.out?(ho[q.how]||"out"):"no"]));
    else if(i.bw[p.id]){const q=i.bw[p.id];es.push([es.length+1,ov(q.b),q.md||0,q.r,`<b>${q.w}</b>`,q.b?+(q.r*6/q.b).toFixed(2):0])}});
   rows+=es.length?`<tr>${nm}${es[0].map((_,j)=>`<td>${es.map(e=>e[j]).join("<br>")}</td>`).join("")}</tr>`:`<tr>${nm}<td colspan="${bat?7:6}" style="text-align:center">${bat?"Did not bat":"Did not bowl"}</td></tr>`});
- return `<div class="row"><button onclick="go('stats')">‹ Back</button><b style="font-size:18px">${esc(p.name)}</b></div><div class="card"><div class="row"><b>Category</b><select onchange="cat=this.value;render()"><option ${bat?"selected":""}>Batting</option><option ${bat?"":"selected"}>Bowling</option></select></div>
+ return `<div class="row"><button onclick="go('stats')">‹ Back</button><b style="font-size:18px">${esc(p.name)}</b></div>${cardBlock(p)}<div class="card"><div class="row"><b>Category</b><select onchange="cat=this.value;render()"><option ${bat?"selected":""}>Batting</option><option ${bat?"":"selected"}>Bowling</option></select></div>
  <div class="sc">${rows?`<table><tr><th>Match</th><th>Inn</th>${bat?"<th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th><th>HO</th>":"<th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th>"}</tr>${rows}</table>`:`<div class="mu">No finished matches yet.</div>`}</div></div>`}
+const STATS=[
+ {k:"wk",g:"bwl",n:"Wickets",v:p=>p.bb>0?p.w:null,t:p=>p.w,hi:1},
+ {k:"rn",g:"rn",n:"Runs",v:p=>p.b>0?p.r:null,t:p=>p.r,hi:1},
+ {k:"av",g:"bat",n:"Average",v:p=>p.b>0?p.r/Math.max(p.o,1):null,t:p=>(p.r/Math.max(p.o,1)).toFixed(1),hi:1},
+ {k:"sr",g:"bat",n:"Strike rate",v:p=>p.b>0?p.r*100/p.b:null,t:p=>(p.r*100/p.b).toFixed(1),hi:1},
+ {k:"hs",g:"bat",n:"Highest score",v:p=>p.b>0?(p.hs||0):null,t:p=>p.hs||0,hi:1},
+ {k:"ec",g:"bwl",n:"Economy",v:p=>p.bb>=6?p.rc*6/p.bb:null,t:p=>(p.rc*6/p.bb).toFixed(2),hi:0},
+ {k:"bf",g:"bwl",n:"Best figures",v:p=>p.bfw>0?p.bfw*100-p.bfr:null,t:p=>p.bfw+"/"+p.bfr,hi:1},
+ {k:"rc",g:"bwl",n:"Runs conceded",v:p=>p.bb>0?p.rc/Math.max(p.m,1):null,t:p=>(p.rc/Math.max(p.m,1)).toFixed(1)+"/match",hi:0}];
+const CARD=[["tac","TAC","Tactics",1],["rn","RUNS","Scoring runs"],["fld","FLD","Fielding",1],["bat","BATT","Batting"],["bwl","BOWL","Bowling"],["pac","PACE","Pace",1],["phy","PHY","Physique",1]];
+const ROLES=["Batter","Bowler","All-rounder","Wicketkeeper"];
+function ratings(){const R={},C={};D.players.forEach(p=>{R[p.id]={s:{},o:40};C[p.id]={}});
+ STATS.forEach(S=>{const vs=D.players.map(p=>S.v(p)).filter(v=>v!==null),mn=Math.min(...vs),mx=Math.max(...vs);
+  D.players.forEach(p=>{const v=S.v(p);let r=40;if(v!==null)r=mx===mn?(S.hi&&mx===0?40:100):Math.round(40+60*((S.hi?v-mn:mx-v)/(mx-mn)));C[p.id][S.k]=Math.max(40,Math.min(100,r))})});
+ const avg=(c,g)=>{const a=STATS.filter(S=>S.g===g).map(S=>c[S.k]);return Math.round(a.reduce((x,y)=>x+y,0)/a.length)};
+ D.players.forEach(p=>{const s=R[p.id].s,c=C[p.id];s.rn=c.rn;s.bat=avg(c,"bat");s.bwl=avg(c,"bwl");["tac","fld","pac","phy"].forEach(k=>s[k]=Math.max(40,Math.min(100,p[k]||40)));
+  R[p.id].o=Math.max(40,Math.min(100,Math.round(CARD.reduce((a,x)=>a+s[x[0]],0)/CARD.length)))});return R}
+function fifa(p,r,click){const tier=r.o>=90?"x":r.o>=75?"g":r.o>=60?"s":"b",ab={Batter:"BAT",Bowler:"BWL","All-rounder":"ALL",Wicketkeeper:"WK"}[p.role]||"PLR";
+ return `<div class="fc ${tier}"${click?` onclick="openP('${p.id}')" style="cursor:pointer"`:""}><div class="fct"><div><div class="fo">${r.o}</div><div class="fr">${ab}</div></div><div class="fa">${esc(p.name.trim().charAt(0).toUpperCase())}</div></div><div class="fn">${esc(p.name)}</div><div class="frole">${p.role?esc(p.role):"No role set"}</div><div class="fg">${CARD.map(x=>`<div><b>${r.s[x[0]]}</b>${x[1]}</div>`).join("")}</div></div>`}
+function roleSel(p){return `<select onchange="setRole('${p.id}',this.value)"><option value="">No role</option>${ROLES.map(r=>`<option ${p.role===r?"selected":""}>${r}</option>`).join("")}</select>`}
+function setRole(id,v){D.players.find(p=>p.id===id).role=v;save()}
+function setAttr(id,k,v){D.players.find(p=>p.id===id)[k]=Math.max(40,Math.min(100,Math.round(+v)||40));save()}
+function cardBlock(p){const r=ratings()[p.id],use=g=>STATS.filter(S=>S.g===g).map(S=>S.n+" "+(S.v(p)===null?"-":S.t(p))).join(" · ");
+ return `<div class="card"><div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">${fifa(p,r)}<div style="flex:1;min-width:230px"><h2>Rating breakdown</h2>${CARD.map(x=>`<div class="kv"><span>${x[2]}${x[3]?` <span class="mu">set by admin</span>`:""}</span>${x[3]&&admin?`<input type="number" min="40" max="100" value="${r.s[x[0]]}" onchange="setAttr('${p.id}','${x[0]}',this.value)">`:`<b>${r.s[x[0]]}</b>`}</div>`).join("")}<div class="kv"><span><b>Overall</b></span><b>${r.o}</b></div>${admin?`<div class="row">Role ${roleSel(p)}</div>`:""}
+ <div class="mu" style="margin-top:8px">Batting uses: ${use("bat")}<br>Bowling uses: ${use("bwl")}<br>Scoring runs uses: total runs<br>Scoring runs, Batting and Bowling are rated 40 to 100 against the other players and update after every match. Tactics, Fielding, Pace and Physique are set by the admin (40 until set). Overall is the average of the seven.</div></div></div></div>`}
+function vCards(){const R=ratings(),ps=[...D.players].sort((a,b)=>R[b.id].o-R[a.id].o);
+ if(!ps.length)return `<div class="card">No players yet.</div>`;
+ return `<div class="mu" style="margin-bottom:10px">Ratings update automatically after every match. Tap a card for the full profile.</div><div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:center">${ps.map(p=>fifa(p,R[p.id],1)).join("")}</div>`}
 function wl(m,i){return m.wk>0?m.wk:m.t[i.bat].p.length-1}
 function elig(m,i){const R=Math.max(0,wl(m,i)-(m.t[i.bat].p.length-1));return (i.oo||[]).slice(0,R).filter(id=>!(i.ret||[]).includes(id)&&i.bt[id]&&i.bt[id].out)}
 function dls(){const m=cm();if(!m||m.status!=="live"||!m.overs)return;
