@@ -36,7 +36,7 @@ input[type=number]{width:70px}.kv{display:flex;justify-content:space-between;pad
 const USER="holiday",PASS="holiday123";
 /* Paste your Firebase Realtime Database URL between the quotes, e.g. "https://my-cricket-default-rtdb.firebaseio.com" */
 const DB_URL="";
-const DB=DB_URL.replace(/\/$/,"");let status="",lastSave=0,endPick=0,prof=null,cat="Batting";
+const DB=DB_URL.replace(/\/$/,"");let status="",lastSave=0,endPick=0,prof=null,cat="Batting",repA="";
 let D={players:[],matches:[]},admin=false,tab="stats",curId=null,setup=null,ref=null,hist=[],dbOk=false,nbMode=false,wkMode=0;
 const $=s=>document.getElementById(s),uid=()=>Math.random().toString(36).slice(2,9);
 const pn=id=>(D.players.find(p=>p.id===id)||{name:"?"}).name;
@@ -104,6 +104,7 @@ function vNew(){
  <label><input type="radio" name="ty" ${s.type==="test"?"checked":""} onchange="su('type','test',1)"> Test match</label></div>
  ${s.type==="limited"?`<div class="row">Overs per innings <input type="number" min="1" value="${s.overs}" onchange="su('overs',+this.value)"></div>`:""}
  <div class="row">Wickets allowed per innings <input type="number" min="1" placeholder="auto" value="${s.wk||""}" onchange="su('wk',+this.value,1)"></div>
+ <div class="row"><label><input type="checkbox" ${s.rb?"checked":""} onchange="su('rb',this.checked,1)"> Batters can bat again as many times as you choose</label></div>${s.rb&&!s.wk?`<div class="mu">With no wicket limit, an innings only ends at the over limit or when you press End innings.</div>`:""}
  <div class="mu">Leave blank for the normal rule (all out = one fewer wicket than players). If you enter more, the first batters dismissed can bat again, one for each extra wicket. ${s.wk?`Can bat again: ${esc(s.a)} ${Math.max(0,s.wk-(s.A.length-1))}, ${esc(s.b)} ${Math.max(0,s.wk-(s.B.length-1))}`:""}</div>
  <div class="row"><input value="${esc(s.a)}" onchange="su('a',this.value)"><input value="${esc(s.b)}" onchange="su('b',this.value)"></div>
  <div class="row">Bats first: <select onchange="su('first',+this.value)"><option value="0" ${s.first==0?"selected":""}>${esc(s.a)}</option><option value="1" ${s.first==1?"selected":""}>${esc(s.b)}</option></select></div>
@@ -112,8 +113,8 @@ function vNew(){
 function su(k,v,r){setup[k]=v;if(r)render()}
 function tg(k,id){const a=setup[k],i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);render()}
 function newInn(bat){return{bat,runs:0,balls:0,wk:0,bt:{},bw:{},st:null,ns:null,bl:null,log:[],done:false}}
-function startM(){const s=setup;if(s.A.length<2||s.B.length<2)return alert("Pick at least 2 players per team");if(s.type==="limited"&&s.overs<1)return alert("Enter overs");
- const m={id:uid(),type:s.type,overs:s.type==="limited"?s.overs:0,t:[{name:s.a||"Team A",p:s.A},{name:s.b||"Team B",p:s.B}],wk:s.wk||0,inn:[newInn(s.first)],status:"live",result:""};
+function startM(){const s=setup;if(s.A.length<1||s.B.length<1)return alert("Pick at least 1 player per team");if(s.type==="limited"&&s.overs<1)return alert("Enter overs");
+ const m={id:uid(),type:s.type,overs:s.type==="limited"?s.overs:0,t:[{name:s.a||"Team A",p:s.A},{name:s.b||"Team B",p:s.B}],wk:s.wk||0,rb:s.rb?1:0,inn:[newInn(s.first)],status:"live",result:""};
  D.matches.push(m);setup=null;hist=[];curId=m.id;tab="match";save()}
 
 /* ---------- live match ---------- */
@@ -131,8 +132,8 @@ function vMatch(){
   h+=`<div class="mu">This over${i.co?` (${esc(pn(i.co.bl))}): ${i.co.r} runs, ${i.co.w} wkts`:""}</div><div>${(i.co?i.co.l:[]).map(x=>`<span class="ball">${x}</span>`).join("")||`<span class="mu">New over</span>`}</div><div class="mu">Partnership: <b>${i.pr||0}</b> (${i.pb||0} balls)</div>`}
  h+=`</div>`;
  if(live&&!i.done){
-  const el=elig(m,i),ob=bt.p.filter(p=>!(i.bt[p]&&i.bt[p].out)).concat(el),sel=(k,list,ex)=>`<select onchange="pick('${k}',this.value)"><option value="">${k==="bl"?"Bowler":k==="st"?"Striker":"Non-striker"}…</option>${list.filter(p=>p!==ex).map(p=>`<option value="${p}" ${i[k]===p?"selected":""}>${esc(pn(p))}${el.includes(p)?" (bats again)":""}</option>`).join("")}</select>`;
-  h+=`<div class="card"><div class="row">${sel("st",ob,i.ns)}${sel("ns",ob,i.st)}${sel("bl",bo.p,i.last)}</div>
+  const el=elig(m,i),ob=bt.p.filter(p=>!(i.bt[p]&&i.bt[p].out)&&!(m.abs||[]).includes(p)).concat(el),sel=(k,list,ex)=>`<select onchange="pick('${k}',this.value)"><option value="">${k==="bl"?"Bowler":k==="st"?"Striker":"Non-striker"}…</option>${list.filter(p=>p!==ex).map(p=>`<option value="${p}" ${i[k]===p?"selected":""}>${esc(pn(p))}${el.includes(p)?" (bats again)":""}</option>`).join("")}</select>`;
+  h+=`<div class="card"><div class="row">${sel("st",ob,i.ns)}${bt.p.length>1?sel("ns",ob,i.st):""}${sel("bl",bo.p.filter(p=>!(m.abs||[]).includes(p)),bo.p.length>1?i.last:null)}</div>
   <div class="pad">${[0,1,2,3,4,6].map(r=>`<button onclick="ball(${r})">${r}</button>`).join("")}<button onclick="ball(0,'wd')">Wide</button><button class="${nbMode?"p":""}" onclick="nbMode=!nbMode;render()">${nbMode?"No ball ✓ tap runs":"No ball"}</button>
   <button class="${wkMode==="w"?"p":"d"}" onclick="wkMode=wkMode==='w'?0:'w';render()">Wicket</button><button class="${wkMode==="six"?"p":"d"}" onclick="wkMode=wkMode==='six'?0:'six';render()">Six &amp; out</button><button onclick="undo()">Undo</button></div>
   ${wkMode?`<div class="row"><b>How was he out?</b>${["Bowled","Caught","LBW","Stumped","Run out","Hit wicket"].map(h=>`<button class="d" onclick="doWk('${h}')">${h}</button>`).join("")}<button onclick="wkMode=0;render()">Cancel</button></div>`:""}<div class="mu" style="margin-top:6px">No ball: tap it, then tap the runs scored off the bat (0 for none). Wide adds 1 run. Neither counts as a legal delivery.</div></div>`}
@@ -146,6 +147,10 @@ function vMatch(){
   h+=`<div class="card"><h2>Add a player to a team</h2><div class="row"><select id="mt"><option value="0">${esc(m.t[0].name)}</option><option value="1">${esc(m.t[1].name)}</option></select>
   <select id="mp"><option value="">Existing player…</option>${free.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select>
   <input id="mn" placeholder="or new player name"><button class="p" onclick="addMid()">Add</button></div></div>`}
+if(live){const ab=m.abs||[],all=[0,1].flatMap(ti=>m.t[ti].p.filter(id=>!ab.includes(id)).map(id=>({id,ti}))),ra=all.find(x=>x.id===repA),mates=ra?m.t[ra.ti].p.filter(id=>id!==repA&&!ab.includes(id)):[];
+  h+=`<div class="card"><h2>Replace a player</h2><div class="mu">Someone isn't there? Choose who is missing and which teammate takes their place. The replacement can bat again to cover that spot, even if already out, and the runs count for the person batting.</div><div class="row"><select id="ra" onchange="repA=this.value;render()"><option value="">Player who isn't there…</option>${all.map(x=>`<option value="${x.id}" ${x.id===repA?"selected":""}>${esc(pn(x.id))} (${esc(m.t[x.ti].name)})</option>`).join("")}</select>
+  <select id="rb"><option value="">Replaced by…</option>${mates.map(id=>`<option value="${id}">${esc(pn(id))}</option>`).join("")}</select><button class="p" onclick="doRep()">Replace</button></div>
+  ${(m.rep||[]).map((r,n)=>`<div class="kv"><span>${esc(pn(r.a))} replaced by ${esc(pn(r.b))}</span><button class="d" onclick="delRep(${n})">Undo</button></div>`).join("")}</div>`}
  m.inn.forEach((x,n)=>{const t=m.t[x.bat],b=m.t[1-x.bat];
   h+=`<div class="card sc"><h2>Innings ${n+1} — ${esc(t.name)} ${x.runs}/${x.wk}</h2><table><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th></th></tr>`+
   Object.keys(x.bt).map(p=>{const q=x.bt[p];return `<tr><td>${esc(pn(p.split("~")[0]))}${p.includes("~")?" (1st time)":x.ret&&x.ret.includes(p)?" (2nd time)":""}</td><td>${q.r}</td><td>${q.b}</td><td>${q.f}</td><td>${q.s}</td><td>${dis(q)}</td></tr>`}).join("")+
@@ -155,7 +160,7 @@ function vMatch(){
 function delM(id){const m=D.matches.find(x=>x.id===id);if(!m||!confirm("Delete this match? This can't be undone."))return;
  if(m.status==="done"&&confirm("Also remove this match's runs, wickets and games from the player stats?\n\nOK = remove them, Cancel = keep the stats as they are.")){
   const P=id=>D.players.find(x=>x.id===id),sub=(p,k,v)=>p[k]=Math.max(0,(p[k]||0)-v);
-  m.t.forEach(t=>t.p.forEach(id=>{const p=P(id);if(p)sub(p,"m",1)}));{const pp=P(m.pom);if(pp)sub(pp,"pm",1)}
+  m.t.forEach(t=>t.p.forEach(id=>{const p=P(id);if(p&&!(m.abs||[]).includes(id))sub(p,"m",1)}));{const pp=P(m.pom);if(pp)sub(pp,"pm",1)}
   m.inn.forEach(i=>{Object.entries(i.bt).forEach(([id,q])=>{const p=P(id.split("~")[0]);if(p){sub(p,"r",q.r);sub(p,"b",q.b);sub(p,"f",q.f);sub(p,"s",q.s);if(q.out)sub(p,"o",1);if(q.out&&q.r===0)sub(p,"du",1);if(q.r>=50)sub(p,"t50",1);else if(q.r>=30)sub(p,"t30",1)}});
    Object.entries(i.bw).forEach(([id,q])=>{const p=P(id);if(p){sub(p,"w",q.w);sub(p,"bb",q.b);sub(p,"rc",q.r);sub(p,"md",q.md||0)}})})}
  D.matches=D.matches.filter(x=>x.id!==id);D.players.forEach(p=>{p.hs=p.bfw=p.bfr=0});best(D);if(curId===id){curId=null;tab="matches"}save()}
@@ -218,32 +223,38 @@ function cardBlock(p){const r=ratings()[p.id],use=g=>STATS.filter(S=>S.g===g).ma
 function vCards(){const R=ratings(),ps=[...D.players].sort((a,b)=>R[b.id].o-R[a.id].o);
  if(!ps.length)return `<div class="card">No players yet.</div>`;
  return `<div class="mu" style="margin-bottom:10px">Ratings update automatically after every match. Tap a card for the full profile.</div><div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:center">${ps.map(p=>fifa(p,R[p.id],1)).join("")}</div>`}
-function wl(m,i){return m.wk>0?m.wk:m.t[i.bat].p.length-1}
-function elig(m,i){const R=Math.max(0,wl(m,i)-(m.t[i.bat].p.length-1));return (i.oo||[]).slice(0,R).filter(id=>!(i.ret||[]).includes(id)&&i.bt[id]&&i.bt[id].out)}
+function wl(m,i){if(m.rb&&!(m.wk>0))return Infinity;return m.wk>0?m.wk:Math.max(1,m.t[i.bat].p.length-1)}
+function stdElig(m,i){if(m.rb)return m.t[i.bat].p.filter(id=>i.bt[id]&&i.bt[id].out&&id!==i.st&&id!==i.ns);const R=Math.max(0,wl(m,i)-(m.t[i.bat].p.length-1));return (i.oo||[]).slice(0,R).filter(id=>!(i.ret||[]).includes(id)&&i.bt[id]&&i.bt[id].out)}
 function dls(){const m=cm();if(!m||m.status!=="live"||!m.overs)return;
  if(!confirm("WARNING: DLS will END this match now and decide the result with an ESTIMATED Duckworth-Lewis calculation (not the official tables). This can't be undone. Continue?"))return;
  const T=m.overs,a=m.inn[0],b=m.inn[1];
- const R=i=>{const w=wl(m,i),f=Math.max(0,(w-i.wk)/w),left=T-i.balls/6;return 100-100*Math.pow(f,.6)*(1-Math.exp(-2.5*left/T))/(1-Math.exp(-2.5))};
+ const R=i=>{const w0=wl(m,i),w=isFinite(w0)?w0:Math.max(1,m.t[i.bat].p.length-1),f=Math.min(1,Math.max(0,(w-i.wk)/w)),left=T-i.balls/6;return 100-100*Math.pow(f,.6)*(1-Math.exp(-2.5*left/T))/(1-Math.exp(-2.5))};
  if(!b||b.balls===0)m.result="No result (DLS used before the second innings got going)";
  else{const par=Math.floor(a.runs*R(b)/R(a)),t1=m.t[a.bat].name,t2=m.t[b.bat].name;
   m.result=b.runs>par?`${t2} won by ${b.runs-par} runs (DLS, estimated)`:b.runs===par?"Match tied (DLS, estimated)":`${t1} won by ${par-b.runs} runs (DLS, estimated)`;
   m.result+=` - DLS par score ${par}`}
  fin(m)}
-function pick(k,v){const i=lastInn();i[k]=v||null;if((k==="st"||k==="ns")&&v&&i.bt[v]&&i.bt[v].out){i.ret=i.ret||[];i.bt[v+"~"+(i.ret.filter(x=>x===v).length+1)]=i.bt[v];i.bt[v]=null;i.ret.push(v)}if(k==="st"&&v)i.bt[v]=i.bt[v]||{r:0,b:0,f:0,s:0,out:false};if(k==="ns"&&v)i.bt[v]=i.bt[v]||{r:0,b:0,f:0,s:0,out:false};if(k==="bl"&&v)i.bw[v]=i.bw[v]||{b:0,r:0,w:0};save()}
+function repElig(m,i){return (m.rep||[]).filter(r=>m.t[i.bat].p.includes(r.a)&&!(i.ru||[]).includes(r.id)&&i.bt[r.b]&&i.bt[r.b].out&&r.b!==i.st&&r.b!==i.ns).map(r=>r.b)}
+function elig(m,i){const a=m.abs||[];return [...new Set(stdElig(m,i).concat(repElig(m,i)))].filter(id=>!a.includes(id))}
+function doRep(){const m=cm(),a=$("ra").value,b=$("rb").value;if(!a||!b)return alert("Choose who is missing and who takes their place");
+ m.abs=m.abs||[];if(!m.abs.includes(a))m.abs.push(a);(m.rep=m.rep||[]).push({id:uid(),a,b});
+ const i=lastInn();["st","ns","bl"].forEach(k=>{if(i[k]===a)i[k]=null});repA="";save()}
+function delRep(n){const m=cm(),r=m.rep.splice(n,1)[0];if(!m.rep.some(x=>x.a===r.a))m.abs=(m.abs||[]).filter(x=>x!==r.a);save()}
+function pick(k,v){const i=lastInn();i[k]=v||null;if((k==="st"||k==="ns")&&v&&i.bt[v]&&i.bt[v].out){const m=cm();if(!stdElig(m,i).includes(v)){const r=(m.rep||[]).find(r=>r.b===v&&m.t[i.bat].p.includes(r.a)&&!(i.ru||[]).includes(r.id));if(r)i.ru=(i.ru||[]).concat([r.id])}i.ret=i.ret||[];i.bt[v+"~"+(i.ret.filter(x=>x===v).length+1)]=i.bt[v];i.bt[v]=null;i.ret.push(v)}if(k==="st"&&v)i.bt[v]=i.bt[v]||{r:0,b:0,f:0,s:0,out:false};if(k==="ns"&&v)i.bt[v]=i.bt[v]||{r:0,b:0,f:0,s:0,out:false};if(k==="bl"&&v)i.bw[v]=i.bw[v]||{b:0,r:0,w:0};save()}
 function lastInn(){const m=cm();return m.inn[m.inn.length-1]}
 function ball(r,ex,w,how){
- const m=cm(),i=lastInn();if(!i.st||!i.ns||!i.bl)return alert("Select striker, non-striker and bowler first");
+ const m=cm(),i=lastInn();if(!i.st||(!i.ns&&m.t[i.bat].p.length>1)||!i.bl)return alert("Select striker, non-striker and bowler first");
  wkMode=0;
  if(nbMode){nbMode=false;if(w)return alert("No wicket on a no ball here, so No ball was cancelled");if(!ex)ex="nb"}
  hist.push(JSON.stringify(i));const b=i.bt[i.st],q=i.bw[i.bl];let lb=String(r);
  if(ex){i.runs+=1+r;q.r+=1+r;i.ovr=(i.ovr||0)+1+r;lb=ex==="wd"?"Wd":(r?"Nb+"+r:"Nb");if(ex==="nb"){b.b++;b.r+=r;if(r===4)b.f++;if(r===6)b.s++}}
  else{i.balls++;q.b++;b.b++;b.r+=r;i.runs+=r;q.r+=r;i.ovr=(i.ovr||0)+r;if(r===4)b.f++;if(r===6)b.s++;
   if(w){b.out=true;b.how=how||"out";b.by=i.bl;i.oo=(i.oo||[]).concat(i.st);i.wk++;if(how!=="Run out")q.w++;lb=r===6?"6W":"W";i.st=null}}
- if(!w&&r%2===1)[i.st,i.ns]=[i.ns,i.st];
+ if(!w&&r%2===1&&i.ns){[i.st,i.ns]=[i.ns,i.st]}
  const cr=ex?1+r:r;i.pr=(i.pr||0)+cr;if(!ex)i.pb=(i.pb||0)+1;
  i.co=i.co||{bl:i.bl,r:0,w:0,l:[]};i.co.r+=cr;i.co.l.push(lb);if(w&&!ex&&how!=="Run out")i.co.w++;
  if(w&&!ex){(i.fow=i.fow||[]).push({n:i.wk,r:i.runs,id:i.oo[i.oo.length-1],o:ov(i.balls),p:i.pr,pb:i.pb||0});i.pr=0;i.pb=0}
- if(!ex&&i.balls%6===0){if(!i.ovr)q.md=(q.md||0)+1;i.ovr=0;i.ovs=(i.ovs||[]).concat([i.co]);i.co=null;[i.st,i.ns]=[i.ns,i.st];i.last=i.bl;i.bl=null}
+ if(!ex&&i.balls%6===0){if(!i.ovr)q.md=(q.md||0)+1;i.ovr=0;i.ovs=(i.ovs||[]).concat([i.co]);i.co=null;if(i.ns){[i.st,i.ns]=[i.ns,i.st]}i.last=i.bl;i.bl=null}
  i.log.push(lb);
  const size=m.t[i.bat].p.length;
  if((m.overs&&i.balls>=m.overs*6)||i.wk>=wl(m,i)||(m.type==="limited"&&m.inn.length===2&&i.runs>m.inn[0].runs))i.done=true;
@@ -252,7 +263,7 @@ function undo(){if(!hist.length)return;const m=cm();m.inn[m.inn.length-1]=JSON.p
 function endInn(){lastInn().done=true;save()}
 function nextInn(){const m=cm();m.inn.push(newInn(1-lastInn().bat));hist=[];save()}
 function fin(m){if(m.pom===undefined)m.pom=suggest(m);const pp=D.players.find(x=>x.id===m.pom);if(pp)pp.pm=(pp.pm||0)+1;
- m.t.forEach(t=>t.p.forEach(id=>{const p=D.players.find(x=>x.id===id);if(p)p.m++}));
+ m.t.forEach(t=>t.p.forEach(id=>{const p=D.players.find(x=>x.id===id);if(p&&!(m.abs||[]).includes(id))p.m++}));
  m.inn.forEach(i=>{Object.entries(i.bt).forEach(([id,q])=>{const p=D.players.find(x=>x.id===id.split("~")[0]);if(p){p.r+=q.r;p.b+=q.b;p.f+=q.f;p.s+=q.s;if(q.out)p.o++;if(q.out&&q.r===0)p.du=(p.du||0)+1;if(q.r>=50)p.t50=(p.t50||0)+1;else if(q.r>=30)p.t30=(p.t30||0)+1}});
   Object.entries(i.bw).forEach(([id,q])=>{const p=D.players.find(x=>x.id===id);if(p){p.w+=q.w;p.bb+=q.b;p.rc+=q.r;p.md=(p.md||0)+(q.md||0)}})});
  m.status="done";best(D);save()}
@@ -262,6 +273,6 @@ function endM(){
  if(m.inn.length<2||m.inn[1].balls===0)m.result="No result";
  else if(m.type==="test"&&!(m.inn.length===4&&(L.done||tot[L.bat]>tot[1-L.bat])))m.result="Match drawn";
  else if(tot[0]===tot[1])m.result="Match tied";
- else{const w=tot[0]>tot[1]?0:1;m.result=`${m.t[w].name} won by `+(L.bat===w&&(m.type==="test"?m.inn.length===4:m.inn.length>1&&L.done&&L.runs>m.inn[m.inn.length-2].runs)?`${wl(m,L)-L.wk} wickets`:`${Math.abs(tot[0]-tot[1])} runs`)}
+ else{const w=tot[0]>tot[1]?0:1;m.result=`${m.t[w].name} won by `+(L.bat===w&&isFinite(wl(m,L))&&(m.type==="test"?m.inn.length===4:m.inn.length>1&&L.done&&L.runs>m.inn[m.inn.length-2].runs)?`${wl(m,L)-L.wk} wickets`:`${Math.abs(tot[0]-tot[1])} runs`)}
  fin(m)}
 </script></body></html>
