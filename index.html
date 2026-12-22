@@ -29,7 +29,36 @@ input[type=number]{width:70px}.kv{display:flex;justify-content:space-between;pad
 .fa{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800}
 .fn{font-size:18px;font-weight:800;text-transform:uppercase;margin-top:8px;border-bottom:1px solid rgba(0,0,0,.3);padding-bottom:4px}.frole{font-size:12px;margin:3px 0 6px;opacity:.8}
 .fg{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;text-align:left;padding:0 10px;font-size:13px}.fg b{font-size:17px;margin-right:4px}label{display:block;padding:3px 0}
+#intro{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;color:#fff;text-align:center;padding:16px;background:radial-gradient(circle at 50% 40%,#23915a,#0b3d24 60%,#06170f);animation:iout .5s 3.6s forwards}
+#intro svg{width:min(340px,86vw);height:auto;overflow:visible}
+#intro .ball{animation:bowl .9s cubic-bezier(.45,0,1,1) both}
+#intro .stump{transform-box:fill-box;transform-origin:50% 100%;animation:sl .5s .9s forwards}
+#intro .stump.m{animation-name:sm}#intro .stump.r{animation-name:sr}
+#intro .bail{transform-box:fill-box;transform-origin:center;animation:b1 1s .9s ease-out forwards}#intro .bail.two{animation-name:b2}
+#intro .flash{opacity:0;transform-box:fill-box;transform-origin:center;animation:fl .45s .9s}
+#intro h2{margin:22px 0 0;font-size:clamp(30px,9vw,60px);font-weight:900;letter-spacing:1px;text-transform:uppercase;animation:pop .6s 1.15s cubic-bezier(.2,1.6,.4,1) both}
+#intro p{margin:8px 0 0;font-size:clamp(17px,5vw,30px);font-weight:800;letter-spacing:4px;white-space:nowrap;color:#f6d85a;text-shadow:0 0 18px rgba(246,216,90,.6);animation:rise .7s 1.7s ease-out both}
+#intro small{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom,0px));opacity:.6}
+@keyframes bowl{0%{transform:translate(-260px,-60px) rotate(0) scale(.6)}60%{transform:translate(-95px,70px) rotate(500deg) scale(.9)}100%{transform:translate(0,0) rotate(900deg) scale(1)}}
+@keyframes sl{to{transform:rotate(-24deg)}}@keyframes sm{to{transform:rotate(12deg)}}@keyframes sr{to{transform:rotate(32deg)}}
+@keyframes b1{to{transform:translate(-70px,-85px) rotate(-420deg);opacity:0}}@keyframes b2{to{transform:translate(85px,-65px) rotate(500deg);opacity:0}}
+@keyframes fl{0%{opacity:1;transform:scale(.2)}100%{opacity:0;transform:scale(2.2)}}
+@keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
+@keyframes rise{from{opacity:0;transform:translateY(20px);letter-spacing:14px}to{opacity:1;transform:none}}
+@keyframes iout{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#intro *{animation-duration:.01s!important;animation-delay:0s!important}}
 </style></head><body>
+<div id="intro" onclick="this.remove()" role="img" aria-label="Cricket Scorer, The EPS League">
+<svg viewBox="0 0 300 190" aria-hidden="true">
+<ellipse cx="150" cy="178" rx="120" ry="7" fill="rgba(0,0,0,.35)"/>
+<g fill="#f1d9a0"><rect class="stump" x="124" y="70" width="10" height="108" rx="4"/><rect class="stump m" x="145" y="70" width="10" height="108" rx="4"/><rect class="stump r" x="166" y="70" width="10" height="108" rx="4"/></g>
+<g fill="#fff3cc"><rect class="bail" x="128" y="63" width="22" height="7" rx="3"/><rect class="bail two" x="150" y="63" width="22" height="7" rx="3"/></g>
+<circle class="flash" cx="150" cy="105" r="34" fill="#fff7c2"/>
+<g class="ball" style="transform-origin:150px 112px"><circle cx="150" cy="112" r="17" fill="#c62828"/><path d="M143 97q9 15 0 30M150 95q9 17 0 34" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 2"/></g>
+</svg>
+<h2>Cricket Scorer</h2><p>THE EPS LEAGUE</p><small>Tap to skip</small></div>
+<script>setTimeout(()=>{const e=document.getElementById("intro");if(e)e.remove()},4200)</script>
+
 <header><h1>🏏 Cricket Scorer</h1><nav id="nav"></nav></header>
 <main id="app"></main>
 <script>
