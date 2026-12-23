@@ -47,6 +47,10 @@ input[type=number]{width:70px}.kv{display:flex;justify-content:space-between;pad
 @keyframes rise{from{opacity:0;transform:translateY(20px);letter-spacing:14px}to{opacity:1;transform:none}}
 @keyframes iout{to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#intro *{animation-duration:.01s!important;animation-delay:0s!important}}
+.bn{position:relative;overflow:hidden;border-radius:16px;padding:22px 16px;margin-bottom:14px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 0,#2aa066,#0b3d24 70%,#06170f);border:2px solid #d4a62f}
+.bn::before,.bn::after{content:"🏏";position:absolute;top:10px;font-size:28px;opacity:.3}.bn::before{left:12px;transform:scaleX(-1)}.bn::after{right:12px}
+.bn b{display:block;font-size:clamp(24px,7vw,40px);font-weight:900;letter-spacing:2px;color:#f6d85a}.bn span{display:block;font-size:12px;font-weight:700;letter-spacing:4px;opacity:.85}
+.bn div{display:inline-block;margin-top:10px;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.14);font-size:13px}
 </style></head><body>
 <div id="intro" onclick="this.remove()" role="img" aria-label="Cricket Scorer, The EPS League">
 <svg viewBox="0 0 300 190" aria-hidden="true">
@@ -89,7 +93,7 @@ function render(){
  $("nav").innerHTML=t.map(([k,l])=>`<button class="${tab===k?"on":""}" onclick="go('${k}')">${l}</button>`).join("")+
   (admin?`<button onclick="exportData()">⬇ Export data.json</button>`:"")+`<button onclick="${admin?"logout()":"login()"}">${admin?"Log out":"Admin login"}</button>`;
  $("app").innerHTML=(admin?(DB?`<div class="card mu">Autosave is on. <span id="st">${status}</span> <button onclick="save()">Save now</button> <button onclick="exportData()">Export data.json</button></div>`:`<div class="card mu">Changes are saved in this browser only. When you are done, press Export, upload the downloaded <b>data.json</b> to your GitHub repo (replace the old one) and everyone will see it. <div class="row"><button class="p" onclick="exportData()">Export data.json</button><button class="d" onclick="resetLocal()">Discard local changes</button></div></div>`):"")+
-  ({stats:vStats,matches:vMatches,players:vPlayers,new:vNew,match:vMatch,login:vLogin,player:vProfile,cards:vCards}[tab]||vStats)();
+  (tab==="stats"?banner():"")+({stats:vStats,matches:vMatches,players:vPlayers,new:vNew,match:vMatch,login:vLogin,player:vProfile,cards:vCards}[tab]||vStats)();
 }
 function go(t,id){tab=t;if(id)curId=id;if(t==="new"&&!setup)setup={type:"limited",overs:20,a:"Team A",b:"Team B",A:[],B:[],first:0};render()}
 function login(){tab="login";render()}
@@ -98,6 +102,8 @@ function doLogin(){if($("lu").value.trim()===USER&&$("lp").value===PASS){admin=t
 function logout(){admin=false;if(["players","new"].includes(tab))tab="stats";render()}
 
 /* ---------- stats ---------- */
+function banner(){const m=[...D.matches].reverse().find(x=>x.status==="done"&&x.result&&!/^No result/.test(x.result));
+ return `<div class="bn"><span>WELCOME TO</span><b>THE EPS LEAGUE</b><span>CRICKET SCORER</span>${m?`<div>Latest result: ${esc(m.result)}</div>`:""}</div>`}
 function vStats(){
  const ps=[...D.players].sort((a,b)=>b.r-a.r);
  if(!ps.length)return `<div class="card">No players yet.${admin?"":" An admin can add players after logging in."}</div>`;
@@ -170,6 +176,7 @@ function vMatch(){
   h+=`<div class="card"><div class="row">${m.type==="test"&&!i.done?`<button onclick="endInn()">End innings</button>`:""}
   ${i.done&&((m.type==="limited"&&m.inn.length<2)||(m.type==="test"&&m.inn.length<4))?`<button class="p" onclick="nextInn()">Start next innings</button>`:""}
   <button class="${i.done?"p":"d"}" onclick="endPick=1;render()">End match</button></div></div>`}
+ if(live)h+=`<div class="card"><div class="row"><button onclick="drawM()">🤝 Draw match</button><span class="mu">Ends the match now as a draw. Stats still count.</span></div></div>`;
  if(live&&endPick){const all=m.t[0].p.concat(m.t[1].p),sg=suggest(m);h+=`<div class="card"><h2>End match</h2><div class="row">Player of the match <select id="pom">${all.map(id=>`<option value="${id}" ${id===sg?"selected":""}>${esc(pn(id))}</option>`).join("")}</select></div><div class="mu">Suggested from runs and wickets - change it if you like.</div><div class="row"><button class="p" onclick="endM()">Confirm end of match</button><button onclick="endPick=0;render()">Cancel</button></div></div>`}
   if(live&&m.overs)h+=`<div class="card" style="border-color:var(--rd)"><div class="row"><button style="background:var(--rd);color:#fff;border:0;font-weight:700" onclick="dls()">DLS</button><span class="mu">Rain stopped play? Ends the match with an estimated Duckworth-Lewis result.</span></div></div>`;
   if(live){const free=D.players.filter(p=>!m.t[0].p.includes(p.id)&&!m.t[1].p.includes(p.id));
@@ -296,6 +303,8 @@ function fin(m){if(m.pom===undefined)m.pom=suggest(m);const pp=D.players.find(x=
  m.inn.forEach(i=>{Object.entries(i.bt).forEach(([id,q])=>{const p=D.players.find(x=>x.id===id.split("~")[0]);if(p){p.r+=q.r;p.b+=q.b;p.f+=q.f;p.s+=q.s;if(q.out)p.o++;if(q.out&&q.r===0)p.du=(p.du||0)+1;if(q.r>=50)p.t50=(p.t50||0)+1;else if(q.r>=30)p.t30=(p.t30||0)+1}});
   Object.entries(i.bw).forEach(([id,q])=>{const p=D.players.find(x=>x.id===id);if(p){p.w+=q.w;p.bb+=q.b;p.rc+=q.r;p.md=(p.md||0)+(q.md||0)}})});
  m.status="done";best(D);save()}
+function drawM(){const m=cm();if(!m||m.status!=="live"||!confirm("End this match as a draw? This can't be undone."))return;
+ endPick=0;m.pom=suggest(m);m.result="Match drawn";fin(m)}
 function endM(){
  const m=cm();m.pom=$("pom")?$("pom").value:suggest(m);endPick=0;
  const tot=[0,0];m.inn.forEach(i=>tot[i.bat]+=i.runs);const L=m.inn[m.inn.length-1];
